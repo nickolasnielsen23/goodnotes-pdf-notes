@@ -388,7 +388,7 @@ function build(kind) {
   });
   pdf.set(outlinesId, `<< /Type /Outlines /First ${ids[0]} 0 R /Last ${ids[ids.length - 1]} 0 R /Count ${ids.length} >>`);
   pdf.set(catalog, `<< /Type /Catalog /Pages ${pagesId} 0 R /Outlines ${outlinesId} 0 R >>`);
-  const info = pdf.add(`<< /Title (Nozzle Flow - sample ${kind}) /Producer (Inkmark sample generator) /CreationDate (${date}) >>`);
+  const info = pdf.add(`<< /Title (Nozzle Flow - sample ${kind}) /Producer (sample generator) /CreationDate (${date}) >>`);
   pdf.save(path.join(OUT, `sample-${kind}.pdf`), catalog, info);
 }
 

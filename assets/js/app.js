@@ -18,11 +18,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const GAPS = { tight: 5, normal: 12, loose: 24 };
 const MODES = {
-  auto: ['Automatic', 'Uses saved annotations if the PDF has them, otherwise looks for ink drawn on top of the page.'],
-  annot: ['Saved annotations', 'GoodNotes “Editable” export, or PDFs marked up in Acrobat, Preview, Notability, etc. Exact.'],
-  vector: ['Ink drawn into the page', 'GoodNotes “Flattened” export. Finds pen and highlighter strokes painted over the original page.'],
-  color: ['Colored ink (pixels)', 'For scans or image-only exports. Finds anything written in color.'],
-  diff: ['Compare with the original PDF', 'Pick the PDF you imported into GoodNotes. Anything that changed counts as a note.'],
+  auto: ['Automatic', 'Annotations if the PDF has them, otherwise ink on the page.'],
+  annot: ['Annotations', 'GoodNotes Editable export, or PDFs marked up in Acrobat or Preview.'],
+  vector: ['Ink on the page', 'GoodNotes Flattened export.'],
+  color: ['Colored ink', 'Scans and image-only PDFs. Misses black ink.'],
+  diff: ['Compare with original', 'Anything that differs from the PDF you imported into GoodNotes.'],
 };
 const SAMPLES = [
   ['samples/sample-editable.pdf', 'Sample – Editable export.pdf'],
@@ -105,6 +105,9 @@ async function loadSample(i) {
   const [url, name] = SAMPLES[i];
   setProgress(0.1, 'Loading sample…');
   const blob = await (await fetch(url)).blob();
+  // Drop older copies of this sample so the library doesn't fill with duplicates when samples change.
+  const id = await sha(await blob.arrayBuffer());
+  for (const d of S.library.filter((x) => x.name === name && x.id !== id)) await db.removeDoc(d.id);
   await importFiles([new File([blob], name, { type: 'application/pdf' })]);
 }
 
@@ -150,7 +153,7 @@ async function openDoc(id, opts = {}) {
   }
   if (tok !== S.token) return;
   $('#docName').textContent = meta.name.replace(/\.pdf$/i, '');
-  document.title = `${meta.name.replace(/\.pdf$/i, '')} – Inkmark`;
+  document.title = meta.name.replace(/\.pdf$/i, '');
   $('#pageCount').textContent = pdf.numPages;
   S.current = opts.page || S.user.lastPage || 1;
   $('#pageInput').value = S.current;
@@ -409,12 +412,11 @@ function renderNotes() {
   S.visible = visibleNotes();
   updateCount();
   if (!S.pdf) { el.innerHTML = ''; return; }
-  if (S.scanning) { el.innerHTML = `<div class="empty"><div class="spinner"></div>Looking for your notes…</div>`; return; }
+  if (S.scanning) { el.innerHTML = `<div class="empty"><div class="spinner"></div>Scanning…</div>`; return; }
   if (!S.notes.length) {
-    el.innerHTML = `<div class="empty"><b>No notes found</b><p>${S.source === 'vector' && !S.layeredPages
-      ? 'This PDF doesn’t look like a GoodNotes export with ink on top.' : 'Nothing that looks like handwriting, highlights or comments.'}</p>
-      <p>Try another way of finding notes:</p><button class="btn" data-open="settings">${icon('sliders', 16)} Detection settings</button>
-      <p class="muted">Or use <b>Mark area</b> (M) to box things yourself.</p></div>`;
+    el.innerHTML = `<div class="empty"><b>No notes found</b>${S.source === 'vector' && !S.layeredPages ? '<p>Not a standard GoodNotes export.</p>' : ''}
+      <button class="btn" data-open="settings">${icon('sliders', 16)} Detection settings</button>
+      <p class="muted">Press M to box something yourself.</p></div>`;
     return;
   }
   if (!S.visible.length) { el.innerHTML = `<div class="empty"><b>No notes match</b><button class="btn" data-clear>Clear filters</button></div>`; return; }
@@ -755,7 +757,7 @@ async function cardAction(n, act, btn) {
   switch (act) {
     case 'star': update(n, { star: !e.star }); break;
     case 'reviewed': update(n, { reviewed: !e.reviewed }); break;
-    case 'hide': update(n, { hidden: !e.hidden }); toast(e.hidden ? 'Note restored' : 'Hidden. Show it again with Show → Hidden.'); break;
+    case 'hide': update(n, { hidden: !e.hidden }); toast(e.hidden ? 'Restored' : 'Hidden'); break;
     case 'delete':
       S.user.entries = S.user.entries.filter((x) => x !== n.entry); saveUser(); mergeUser(); break;
     case 'caption': editCaption(n); break;
@@ -763,7 +765,7 @@ async function cardAction(n, act, btn) {
     case 'read': readHandwriting([n]); break;
     case 'outline': {
       S.user.outline.push({ id: uid(), title: clip(label(n).replace(/^“|”$/g, ''), 70), page: n.page, y: Math.max(0, n.rect[1] - 0.005), level: 2 });
-      saveUser(); renderOutline(); toast('Added to your outline'); break;
+      saveUser(); renderOutline(); toast('Added to outline'); break;
     }
     case 'copy': copyImage(n); break;
     default: break;
@@ -777,7 +779,7 @@ function editCaption(n) {
   $('.editor', card)?.remove();
   const ed = document.createElement('div');
   ed.className = 'editor';
-  ed.innerHTML = `<textarea rows="3" placeholder="What does this note mean? (shows up in search & exports)">${esc(n.entry?.caption || '')}</textarea>
+  ed.innerHTML = `<textarea rows="3" placeholder="Note">${esc(n.entry?.caption || '')}</textarea>
     <div class="row"><span class="muted">⌘/Ctrl + Enter to save</span><button class="btn sm" data-cancel>Cancel</button><button class="btn sm primary" data-save>Save</button></div>`;
   $('footer', card).before(ed);
   const ta = $('textarea', ed); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -799,9 +801,9 @@ function editTags(n) {
   const ed = document.createElement('div');
   ed.className = 'editor';
   const sugg = allTags().filter((t) => !(n.entry?.tags || []).includes(t)).slice(0, 8);
-  ed.innerHTML = `<input type="text" placeholder="Add tags, e.g. exam, question, todo" list="tagList">
+  ed.innerHTML = `<input type="text" placeholder="Tags" list="tagList">
     ${sugg.length ? `<div class="sugg">${sugg.map((t) => `<button class="chip" data-t="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : ''}
-    <div class="row"><span class="muted">Enter to add · commas for several</span><button class="btn sm" data-cancel>Done</button></div>`;
+    <div class="row"><span class="muted">Enter to add</span><button class="btn sm" data-cancel>Done</button></div>`;
   $('footer', card).before(ed);
   const input = $('input', ed); input.focus();
   const add = (raw) => {
@@ -848,10 +850,10 @@ async function regionCanvas(page, r, targetH = 0, maxScale = 5, scaleOverride = 
 let readerWarned = false;
 async function readHandwriting(notes) {
   notes = notes.filter((n) => (n.kind === 'ink' || n.kind === 'mark') && !n.hw);
-  if (!notes.length) { toast('No handwriting to read here.'); return; }
+  if (!notes.length) { toast('No handwriting here.'); return; }
   const { loadReader, readLines, readerLoaded } = await import('./reader.js');
   if (!readerLoaded() && !readerWarned) {
-    if (!confirm('Reading handwriting uses a handwriting-recognition model that runs inside your browser.\n\nThe first time, it downloads about 63 MB (then it is cached). Your pages stay on this device.\n\nContinue?')) return;
+    if (!confirm('Download the handwriting model (63 MB, one time)? It runs in this browser.')) return;
     readerWarned = true;
   }
   try {
@@ -880,13 +882,11 @@ async function readHandwriting(notes) {
     }
     setProgress(null);
     const found = notes.length - empty;
-    toast(notes.length === 1
-      ? (found ? 'Done. The text is saved with the note and is searchable.' : 'No words found. It looks like a drawing or mark.')
-      : `Read ${found} of ${notes.length} notes.${empty ? ` ${empty === 1 ? '1 looked like a drawing or mark' : `${empty} looked like drawings or marks`}, not words.` : ''}`, 4000);
+    toast(notes.length === 1 ? (found ? 'Done' : 'No words found') : `Read ${found} of ${notes.length}`);
   } catch (err) {
     console.error(err);
     setProgress(null);
-    toast('Couldn’t load the handwriting reader. Check your connection and try again.', 5000);
+    toast('Couldn’t load the handwriting model.', 4000);
   }
 }
 
@@ -993,7 +993,7 @@ function renderOutline() {
       <button class="btn sm" data-ol-add>${icon('plus', 14)}Add section here</button>
       <button class="ib sm" data-ol-menu title="What to show">${icon('sliders', 15)}</button>
     </div>`;
-  if (!data.length) html += `<div class="empty muted">No headings or bookmarks yet.<br>Add your own with “Add section here”, or from any note with ${icon('bookmark', 12)}.</div>`;
+  if (!data.length) html += `<div class="empty muted">No headings or bookmarks.</div>`;
   html += '<div class="ol" role="tree">';
   let hideBelow = Infinity;
   data.forEach((e, i) => {
@@ -1019,8 +1019,6 @@ function renderOutline() {
     }
   });
   html += '</div>';
-  const legend = [o.bm && S.bookmarks.length ? 'bookmarks' : '', o.h && S.headings.length ? 'headings' : '', o.my && S.user.outline.length ? 'your sections' : ''].filter(Boolean);
-  if (legend.length) html += `<p class="ol-legend muted">Built from ${legend.join(', ')}${showNotes ? ', with each note under its section' : ''}.</p>`;
   el.innerHTML = html;
   for (const img of $$('img[data-crop]', el)) cropObserver.observe(img);
   markCurrentSection(currentPos());
@@ -1092,11 +1090,11 @@ function outlineMenu(btn) {
   const o = S.user.settings.ol;
   const opt = (k, t, d) => `<label class="opt"><input type="checkbox" data-olk="${k}" ${o[k] ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`;
   openPop(btn, `<div class="pop-title">Outline shows</div>
-    ${opt('bm', 'Bookmarks', `From the PDF / your GoodNotes outline (${S.bookmarks.length})`)}
-    ${opt('h', 'Headings', `Found from large text in the document (${S.headings.length})`)}
-    ${opt('my', 'My sections', `Ones you added here (${S.user.outline.length})`)}
-    ${opt('notes', 'Notes under sections', 'List every note inside the section it’s in')}
-    ${opt('only', 'Only sections with notes', 'Hide sections you didn’t write in')}`, (ev) => {
+    ${opt('bm', `Bookmarks (${S.bookmarks.length})`, '')}
+    ${opt('h', `Headings (${S.headings.length})`, '')}
+    ${opt('my', `My sections (${S.user.outline.length})`, '')}
+    ${opt('notes', 'Notes', '')}
+    ${opt('only', 'Only sections with notes', '')}`, (ev) => {
     const c = ev.target.closest('[data-olk]');
     if (c) { o[c.dataset.olk] = c.checked; saveUser(); renderOutline(); }
   });
@@ -1175,7 +1173,7 @@ async function runSearch(raw, preferPage) {
   const q = raw.trim().toLowerCase();
   const out = $('#searchResults');
   S.hits = [];
-  if (q.length < 2) { out.innerHTML = '<p class="muted pad">Search the printed text, your handwriting (if GoodNotes recognized it or you used Read), and your tags & notes.</p>'; renderAllOverlays(); return; }
+  if (q.length < 2) { out.innerHTML = '<p class="muted pad">Searches page text, handwriting and your notes.</p>'; renderAllOverlays(); return; }
   if (S.searchScope === 'all') return searchAll(q, out);
   if (!S.pdf) { out.innerHTML = ''; return; }
   const noteHits = S.notes.filter((n) => !n.entry?.hidden && [n.entry?.caption, n.entry?.ocr, n.hw, n.text, ...(n.entry?.tags || [])].join(' ').toLowerCase().includes(q));
@@ -1189,7 +1187,7 @@ async function runSearch(raw, preferPage) {
   }
   html += `<div class="res-h">In the pages <span>${textHits.length}${textHits.length >= 200 ? '+' : ''}</span></div>`;
   html += textHits.length ? textHits.map((h, i) => `<button class="res" data-hit="${i}"><span>${h.hidden ? `<b class="hwtag">${icon('pen', 11)} handwriting</b> ` : ''}${h.snippet}</span><em>p.${h.page}</em></button>`).join('')
-    : '<p class="muted pad">No matches in the page text.</p>';
+    : '<p class="muted pad">No matches.</p>';
   out.innerHTML = html;
   out._hits = textHits;
   renderAllOverlays();
@@ -1229,7 +1227,7 @@ async function searchAll(q, out) {
     });
     if (rows.length) html += `<div class="res-h doc">${icon('file', 13)} ${esc(d.name.replace(/\.pdf$/i, ''))} <span>${rows.length}</span></div>` + rows.slice(0, 60).join('');
   }
-  out.innerHTML = html || '<p class="muted pad">No matches in any PDF in your library.</p>';
+  out.innerHTML = html || '<p class="muted pad">No matches.</p>';
   void docs;
 }
 
@@ -1245,16 +1243,16 @@ async function renderLibrary() {
     for (const t of e.tags || []) tags.set(t, (tags.get(t) || 0) + 1);
   }
   const sel = el.dataset.coll || '';
-  let html = `<div class="lib-actions"><button class="btn primary" data-open-file>${icon('upload', 16)}Add PDFs</button><span class="muted">or drop them anywhere</span></div>`;
+  let html = `<div class="lib-actions"><button class="btn primary" data-open-file>${icon('upload', 16)}Add PDFs</button></div>`;
   html += docs.length ? `<div class="docs">${docs.map((d) => `
       <div class="doc${S.doc?.id === d.id ? ' cur' : ''}" data-doc="${d.id}">
         <span class="di">${icon('file', 18)}</span>
         <span class="dn"><b>${esc(d.name.replace(/\.pdf$/i, ''))}</b><small>${d.pages} page${d.pages === 1 ? '' : 's'}${d.noteCount != null ? ` · ${d.noteCount} notes` : ''} · ${fmtSize(d.size)}</small></span>
         <button class="ib xs" data-rm="${d.id}" title="Remove from this browser">${icon('x', 14)}</button>
       </div>`).join('')}</div>` : '<p class="muted pad">No PDFs yet.</p>';
-  html += `<div class="lib-h">Try it</div><div class="samples">${SAMPLES.map(([, n], i) => `<button class="btn sm" data-sample="${i}">${icon('sparkle', 14)}${n.replace(/^Sample – |\.pdf$/g, '')} sample</button>`).join('')}</div>`;
+  html += `<div class="lib-h">Samples</div><div class="samples">${SAMPLES.map(([, n], i) => `<button class="btn sm" data-sample="${i}">${icon('sparkle', 14)}${n.replace(/^Sample – |\.pdf$/g, '')}</button>`).join('')}</div>`;
   if (tags.size || starred) {
-    html += `<div class="lib-h">Across all your PDFs</div><div class="chips wrap">
+    html += `<div class="lib-h">Tags and stars</div><div class="chips wrap">
       ${starred ? `<button class="chip${sel === '★' ? ' on' : ''}" data-coll="★">${icon('star', 13)}Starred<span>${starred}</span></button>` : ''}
       ${[...tags].sort((a, b) => b[1] - a[1]).map(([t, c]) => `<button class="chip${sel === t ? ' on' : ''}" data-coll="${esc(t)}">#${esc(t)}<span>${c}</span></button>`).join('')}</div>`;
     if (sel) {
@@ -1269,32 +1267,32 @@ async function renderLibrary() {
       html += `<div class="coll-list">${rows.join('') || '<p class="muted pad">Nothing here.</p>'}</div>`;
     }
   }
-  html += `<div class="lib-h">Backup</div><div class="samples"><button class="btn sm" data-backup>${icon('download', 14)}Save my notes & tags</button><button class="btn sm" data-restore>${icon('upload', 14)}Restore</button></div>
-    <p class="muted small">Your PDFs and notes are stored only in this browser on this device. The backup file has your notes, tags, stars and outline (not the PDFs).</p>`;
+  html += `<div class="lib-h">Backup</div><div class="samples"><button class="btn sm" data-backup>${icon('download', 14)}Back up</button><button class="btn sm" data-restore>${icon('upload', 14)}Restore</button></div>
+    <p class="muted small">Stored in this browser only. Backups include notes and tags, not PDFs.</p>`;
   el.innerHTML = html;
 }
 const fmtSize = (b) => (b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB');
 
 async function backup() {
   const users = await db.all('user');
-  const data = { app: 'inkmark', version: 1, exported: new Date().toISOString(), docs: S.library.map(({ id, name, pages }) => ({ id, name, pages })), user: users };
-  download(new Blob([JSON.stringify(data)], { type: 'application/json' }), `inkmark-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  const data = { app: 'notes', version: 1, exported: new Date().toISOString(), docs: S.library.map(({ id, name, pages }) => ({ id, name, pages })), user: users };
+  download(new Blob([JSON.stringify(data)], { type: 'application/json' }), `notes-backup-${new Date().toISOString().slice(0, 10)}.json`);
 }
 async function restore(file) {
   try {
     const data = JSON.parse(await file.text());
-    if (data.app !== 'inkmark' || !Array.isArray(data.user)) throw new Error('not a backup');
+    if (!['notes', 'inkmark'].includes(data.app) || !Array.isArray(data.user)) throw new Error('not a backup');
     let n = 0;
     for (const u of data.user) { if (u?.docId) { await db.put('user', u); n++; } }
-    toast(`Restored notes for ${n} PDF${n === 1 ? '' : 's'}. Re-add the PDFs themselves if they’re missing.`, 5000);
+    toast(`Restored notes for ${n} PDF${n === 1 ? '' : 's'}`);
     if (S.doc) openDoc(S.doc.id); else renderLibrary();
-  } catch { toast('That file isn’t an Inkmark backup.'); }
+  } catch { toast('Not a backup file'); }
 }
 
 // =================================================================== review mode
 function openReview(shuffle = false) {
   let list = S.visible.slice();
-  if (!list.length) { toast('No notes to review with the current filters.'); return; }
+  if (!list.length) { toast('No notes to review'); return; }
   if (shuffle) list = list.sort(() => Math.random() - 0.5);
   const start = Math.max(0, list.findIndex((n) => n.key === S.selected));
   S.review = { list, i: start, context: false, shuffle };
@@ -1345,8 +1343,8 @@ function renderReviewSide() {
     ${n.hw ? `<p class="hw">${icon('pen', 13)} ${esc(n.hw)}</p>` : e.ocr ? `<p class="hw ocr">${icon('sparkle', 13)} ${esc(e.ocr)}</p>` : ''}
     ${n.text ? `<p class="said">${esc(n.text)}</p>` : ''}
     ${n.under ? `<p class="under">“${esc(clip(n.under, 400))}”</p>` : ''}
-    <label class="fld">My note<textarea id="rvCaption" rows="4" placeholder="Explain it to future you…">${esc(e.caption || '')}</textarea></label>
-    <label class="fld">Tags<input id="rvTags" value="${esc((e.tags || []).join(', '))}" placeholder="exam, question, todo" list="tagList"></label>
+    <label class="fld">My note<textarea id="rvCaption" rows="4" >${esc(e.caption || '')}</textarea></label>
+    <label class="fld">Tags<input id="rvTags" value="${esc((e.tags || []).join(', '))}" list="tagList"></label>
     <div class="rv-btns">
       <button class="btn${e.star ? ' on star' : ''}" data-rv="star">${icon('star', 15)}${e.star ? 'Starred' : 'Star'}</button>
       ${(n.kind === 'ink' || n.kind === 'mark') && !n.hw ? `<button class="btn" data-rv="read">${icon('sparkle', 15)}Read</button>` : ''}
@@ -1365,7 +1363,7 @@ function reviewStep(d, markDone = false) {
   const R = S.review; if (!R) return;
   saveReviewFields();
   if (markDone) update(R.list[R.i], { reviewed: true });
-  if (markDone && R.i === R.list.length - 1) { toast('That’s every note. Nice work!'); closeReview(); return; }
+  if (markDone && R.i === R.list.length - 1) { toast('Done'); closeReview(); return; }
   R.i = Math.max(0, Math.min(R.list.length - 1, R.i + d));
   renderReview();
 }
@@ -1384,7 +1382,7 @@ const blobToDataUrl = (b) => new Promise((res) => { const r = new FileReader(); 
 
 async function exportSummary() {
   const notes = S.visible;
-  if (!notes.length) return toast('No notes to export with the current filters.');
+  if (!notes.length) return toast('No notes to export');
   const pages = [...new Set(notes.map((n) => n.page))].sort((a, b) => a - b);
   const out = [];
   let k = 0;
@@ -1409,7 +1407,7 @@ async function exportSummary() {
   setProgress(null);
   const inner = summaryHtml(baseName(), out, notes.length);
   const view = $('#summary');
-  view.innerHTML = `<div class="sum-bar"><b>Summary</b><span class="muted">${notes.length} notes · uses your current filters</span><span class="grow"></span>
+  view.innerHTML = `<div class="sum-bar"><b>Summary</b><span class="muted">${notes.length} notes</span><span class="grow"></span>
     <button class="btn" data-sum="print">${icon('print', 15)}Print / Save as PDF</button><button class="btn" data-sum="html">${icon('download', 15)}Download HTML</button><button class="btn primary" data-sum="close">Close</button></div><style>${SUMMARY_CSS}</style>${inner}`;
   view._html = standaloneHtml(baseName(), inner);
   view.hidden = false; view.scrollTop = 0;
@@ -1418,7 +1416,7 @@ async function exportSummary() {
 
 async function exportZip() {
   const notes = S.visible;
-  if (!notes.length) return toast('No notes to export with the current filters.');
+  if (!notes.length) return toast('No notes to export');
   const files = [];
   const list = [];
   let i = 0;
@@ -1439,13 +1437,13 @@ async function exportZip() {
 }
 
 function exportCsv() {
-  if (!S.visible.length) return toast('No notes to export.');
+  if (!S.visible.length) return toast('No notes to export');
   download(new Blob([toCsv(S.doc.name, S.visible.map(exportNote).map((x) => ({ ...x, image: '' })))], { type: 'text/csv' }), `${baseName()} – notes.csv`);
 }
 async function copyMarkdown() {
-  if (!S.visible.length) return toast('No notes to copy.');
+  if (!S.visible.length) return toast('No notes to copy');
   const md = toMarkdown(baseName(), S.visible.map(exportNote));
-  try { await navigator.clipboard.writeText(md); toast('Markdown copied — paste it into Notion, Obsidian, Docs…'); }
+  try { await navigator.clipboard.writeText(md); toast('Copied'); }
   catch { download(new Blob([md], { type: 'text/markdown' }), `${baseName()} – notes.md`); }
 }
 
@@ -1468,11 +1466,11 @@ function closePopOutside(e) { if (!e.target.closest('#popover')) closePop(); }
 function exportMenu(btn) {
   if (!S.pdf) return toast('Open a PDF first.');
   const it = (k, ic, t, d) => `<button class="mi" data-ex="${k}">${icon(ic, 18)}<span><b>${t}</b><small>${d}</small></span></button>`;
-  openPop(btn, `<div class="pop-title">Export ${S.visible.length} note${S.visible.length === 1 ? '' : 's'} <small>(current filters)</small></div>
-    ${it('summary', 'print', 'Summary to print or save as PDF', 'Like Acrobat’s “Summarize comments”: each page with numbered notes')}
-    ${it('zip', 'download', 'Notes + images (.zip)', 'Markdown, CSV and a picture of every note — great for Obsidian/Notion')}
-    ${it('md', 'copy', 'Copy as Markdown', 'Text only, organized by section')}
-    ${it('csv', 'grid', 'Spreadsheet (.csv)', 'One row per note')}`, (ev) => {
+  openPop(btn, `<div class="pop-title">Export ${S.visible.length} note${S.visible.length === 1 ? '' : 's'}</div>
+    ${it('summary', 'print', 'Summary', 'Each page with its notes. Print or save as PDF.')}
+    ${it('zip', 'download', 'ZIP', 'Markdown, CSV and an image of each note')}
+    ${it('md', 'copy', 'Copy Markdown', '')}
+    ${it('csv', 'grid', 'CSV', '')}`, (ev) => {
     const b = ev.target.closest('[data-ex]'); if (!b) return;
     closePop();
     ({ summary: exportSummary, zip: exportZip, md: copyMarkdown, csv: exportCsv })[b.dataset.ex]();
@@ -1482,21 +1480,21 @@ function exportMenu(btn) {
 function settingsMenu(btn) {
   if (!S.pdf) return toast('Open a PDF first.');
   const st = S.user.settings;
-  const srcName = { annot: 'saved annotations', vector: 'ink drawn into the page', color: 'colored ink', diff: 'comparison with the original' }[S.source] || '…';
+  const srcName = { annot: 'annotations', vector: 'ink on the page', color: 'colored ink', diff: 'comparison with the original' }[S.source] || '…';
   const live = S.notes.filter((n) => !n.entry?.hidden).length;
   const inkNotes = S.notes.filter((n) => (n.kind === 'ink' || n.kind === 'mark') && !n.hw && !n.entry?.hidden);
   openPop(btn, `<div class="pop-title">Finding notes</div>
     <p class="pop-status">${S.scanning ? 'Scanning…' : `Found <b>${live}</b> notes using <b>${srcName}</b>.`}
-    ${S.hiddenFound ? `<br>${icon('pen', 12)} GoodNotes handwriting recognition found — your handwriting is searchable.` : ''}
-    ${S.source === 'vector' && !S.layeredPages ? '<br><span class="warn">This PDF doesn’t have the usual GoodNotes layers, so results are a best guess.</span>' : ''}</p>
+    ${S.hiddenFound ? '<br>Includes GoodNotes handwriting text.' : ''}
+    ${S.source === 'vector' && !S.layeredPages ? '<br><span class="warn">Not a standard GoodNotes export. Results may be off.</span>' : ''}</p>
     ${Object.entries(MODES).map(([k, [t, d]]) => `<label class="opt"><input type="radio" name="mode" value="${k}" ${st.mode === k ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}
     <div class="orig ${st.mode === 'diff' ? '' : 'dim'}"><button class="btn sm" data-orig>${icon('files', 14)}Choose original PDF…</button><small id="origName">${st.origName ? esc(st.origName) : 'none chosen'}</small></div>
-    <div class="pop-title">Group strokes into notes</div>
+    <div class="pop-title">Grouping</div>
     <div class="seg">${Object.keys(GAPS).map((g) => `<button data-gap="${g}" class="${st.gap === g ? 'on' : ''}">${g[0].toUpperCase() + g.slice(1)}</button>`).join('')}</div>
-    <small class="muted">Tight = word by word. Loose = whole paragraphs.</small>
-    <div class="pop-title">Handwriting → text</div>
+    
+    <div class="pop-title">Handwriting</div>
     <button class="btn sm" data-readall ${inkNotes.length ? '' : 'disabled'}>${icon('sparkle', 14)}Read all handwriting (${inkNotes.length})</button>
-    <small class="muted">Runs a handwriting model in your browser (63 MB download the first time). For best results, export from GoodNotes as <b>Flattened</b> with <b>Handwriting recognition</b> on — Inkmark reads that automatically.</small>`,
+    <small class="muted">Runs in this browser. 63 MB download the first time.</small>`,
   async (ev) => {
     const m = ev.target.closest('input[name="mode"]');
     if (m && ev.type === 'change') {
@@ -1520,20 +1518,12 @@ async function rescan() {
 function helpDialog() {
   const k = (keys, d) => `<tr><td>${keys.map((x) => `<kbd>${x}</kbd>`).join(' ')}</td><td>${d}</td></tr>`;
   $('#dialog').innerHTML = `<div class="dlg"><button class="ib dlg-x" data-close>${icon('x')}</button>
-    <h2>Getting the most out of Inkmark</h2>
-    <h3>Exporting from GoodNotes</h3>
-    <ol><li>Open the notebook → <b>Share</b> (or ••• ) → <b>Export</b> → <b>PDF</b>.</li>
-      <li>Pick <b>Editable</b> to get every pen stroke, highlight and text box exactly (this is what shows up as comments in Acrobat), <i>or</i> pick <b>Flattened</b> and turn on <b>Handwriting recognition</b> so you can search what you wrote.</li>
-      <li>Save it to Files/iCloud, then open it here (or drop it on this page). Your PDF never leaves your device.</li></ol>
-    <h3>Keyboard shortcuts</h3>
+    <h2>Help</h2>
+    <p>In GoodNotes: Share → Export → PDF. <b>Editable</b> gives exact note boxes. <b>Flattened</b> with <b>Handwriting recognition</b> makes handwriting searchable.</p>
+    <h3>Keys</h3>
     <table class="keys">${k(['N'], 'Next note')}${k(['P'], 'Previous note')}${k(['J', 'K'], 'Next / previous page')}${k(['S'], 'Star selected note')}${k(['X'], 'Mark selected note reviewed')}
-      ${k(['E'], 'Write a note on it')}${k(['T'], 'Tag it')}${k(['R'], 'Review mode (flashcards)')}${k(['M'], 'Mark an area yourself')}${k(['B'], 'Show / hide boxes')}${k(['I'], 'Hide my ink (editable exports)')}
-      ${k(['D'], 'Dark pages')}${k(['+', '−', '0'], 'Zoom in / out / fit')}${k(['/'], 'Filter notes')}${k(['⌘F'], 'Search everything')}${k(['[', ']'], 'Toggle side panels')}${k(['Esc'], 'Close / cancel')}</table>
-    <h3>Tips</h3>
-    <ul><li><b>Outline</b> combines your GoodNotes bookmarks, headings found in the document and sections you add — with every note filed under its section.</li>
-      <li><b>Review</b> walks through your notes one at a time, zoomed in, so you can explain, tag and check them off.</li>
-      <li>Missed something? Press <b>M</b> and drag a box around it. Not a note? Hide it with ${icon('eyeOff', 13)}.</li>
-      <li>Tags and stars work across all your PDFs — see them in <b>Library</b>.</li></ul></div>`;
+      ${k(['E'], 'Add note')}${k(['T'], 'Tag')}${k(['R'], 'Review')}${k(['M'], 'Mark area')}${k(['B'], 'Show / hide boxes')}${k(['I'], 'Hide ink')}
+      ${k(['D'], 'Dark pages')}${k(['+', '−', '0'], 'Zoom in / out / fit')}${k(['/'], 'Filter notes')}${k(['⌘F'], 'Search')}${k(['[', ']'], 'Toggle side panels')}${k(['Esc'], 'Close / cancel')}</table></div>`;
   $('#dialog').hidden = false;
 }
 
@@ -1552,8 +1542,8 @@ function applyView() {
 function toggle(k) {
   S.view[k] = !S.view[k];
   applyView();
-  if (k === 'hideInk') { rerenderAll(); toast(S.view.hideInk ? 'Showing the page without your ink' : 'Showing your ink'); }
-  if (k === 'mark') toast(S.view.mark ? 'Drag a box around anything to save it as a note. Esc to stop.' : 'Mark area off');
+  if (k === 'hideInk') { rerenderAll(); toast(S.view.hideInk ? 'Ink hidden' : 'Ink shown'); }
+  if (k === 'mark') toast(S.view.mark ? 'Drag a box. Esc to stop.' : 'Mark area off');
 }
 
 const isNarrow = () => window.innerWidth < 900;
@@ -1580,7 +1570,7 @@ function setTab(name) {
 function showWelcome(on) {
   $('#welcome').hidden = !on;
   document.body.classList.toggle('no-doc', on);
-  if (on) { $('#docName').textContent = ''; document.title = 'Inkmark – see every note in your GoodNotes PDFs'; renderNotes(); renderOutline(); }
+  if (on) { $('#docName').textContent = ''; document.title = 'Notes'; renderNotes(); renderOutline(); }
 }
 
 // =================================================================== status

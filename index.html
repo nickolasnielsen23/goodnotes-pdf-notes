@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Inkmark – see every note in your GoodNotes PDFs</title>
-  <meta name="description" content="Open a PDF exported from GoodNotes and see every handwritten note, highlight and comment in one list — like Acrobat's comments pane. Search, tag, review and export them. Runs entirely in your browser.">
+  <title>Notes</title>
+  <meta name="description" content="Shows where the notes, highlights and comments are in a GoodNotes PDF.">
   <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#18181b" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Inkmark">
+  <meta name="apple-mobile-web-app-title" content="Notes">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="stylesheet" href="assets/css/app.css">
@@ -16,7 +16,7 @@
 <body>
   <header class="top">
     <button class="ib" id="tLeft" data-icon="menu" title="Outline, pages, search & library  ["></button>
-    <a class="brand" href="./" title="Inkmark"><img src="assets/icon.svg" alt="" width="22" height="22"><span>Inkmark</span></a>
+    <a class="brand" href="./" title="Home" aria-label="Home"><img src="assets/icon.svg" alt="" width="22" height="22"></a>
     <span class="docname" id="docName"></span>
     <span class="grow"></span>
     <div class="grp doc-only pager">
@@ -54,9 +54,9 @@
       <section class="tab" id="tab-outline"></section>
       <section class="tab" id="tab-pages" hidden></section>
       <section class="tab" id="tab-search" hidden>
-        <div class="field"><span data-icon="search" data-size="15"></span><input id="searchInput" type="search" placeholder="Search text, handwriting, notes…" autocomplete="off"></div>
+        <div class="field"><span data-icon="search" data-size="15"></span><input id="searchInput" type="search" placeholder="Search" autocomplete="off"></div>
         <div class="seg" id="searchScope"><button data-scope="doc" class="on">This PDF</button><button data-scope="all">All my PDFs</button></div>
-        <div id="searchResults"><p class="muted pad">Search the printed text, your handwriting (if GoodNotes recognized it or you used Read), and your tags &amp; notes.</p></div>
+        <div id="searchResults"><p class="muted pad">Searches page text, handwriting and your notes.</p></div>
       </section>
       <section class="tab" id="tab-library" hidden></section>
     </aside>
@@ -66,30 +66,16 @@
       <div class="notemap" id="noteMap" hidden title="Where your notes are"></div>
       <div class="welcome" id="welcome" hidden>
         <div class="hero">
-          <img src="assets/icon.svg" alt="" width="56" height="56">
-          <h1>See every note you wrote.</h1>
-          <p class="lead">Open a PDF exported from GoodNotes. Inkmark finds your handwriting, highlights and comments and lists them all in one place, like Acrobat’s comment list. Jump to any note, search it, tag it, review it, and export it.</p>
+          <h1>Open a GoodNotes PDF</h1>
           <div class="cta">
-            <button class="btn primary big" data-open-file data-icon="upload" data-size="18">Open GoodNotes PDFs</button>
-            <button class="btn big" data-sample="0" data-icon="sparkle" data-size="18">Try a sample</button>
+            <button class="btn primary big" data-open-file data-icon="upload" data-size="18">Open PDF</button>
+            <button class="btn big" data-sample="0" data-icon="sparkle" data-size="18">Sample</button>
           </div>
-          <p class="muted small">Your PDFs never leave this device. They’re stored only in this browser.</p>
+          <p class="muted small">In GoodNotes: Share → Export → PDF. <b>Editable</b> gives exact note boxes. <b>Flattened</b> with <b>Handwriting recognition</b> makes handwriting searchable.</p>
+          <p class="muted small">Files stay in this browser.</p>
         </div>
-        <div class="howto">
-          <div><span class="n">1</span><b>Export from GoodNotes</b><p>Share → Export → PDF. Choose <b>Editable</b> to get every stroke exactly, or <b>Flattened</b> with <b>Handwriting recognition</b> on to make your handwriting searchable.</p></div>
-          <div><span class="n">2</span><b>Open it here</b><p>Drop it on this page or tap Open. Add as many notebooks as you like. They stay in your Library.</p></div>
-          <div><span class="n">3</span><b>Read it back</b><p>Every note gets a box, a place in the list and a spot under the right heading in the outline. Press <kbd>N</kbd> to jump from note to note.</p></div>
-        </div>
-        <ul class="feat">
-          <li><span data-icon="list"></span><span><b>Notes list</b> with filters by type, pen color and page</span></li>
-          <li><span data-icon="outline"></span><span><b>Smart outline</b>: bookmarks + headings + your own sections, with notes filed under each</span></li>
-          <li><span data-icon="sparkle"></span><span><b>Reads handwriting</b>: from GoodNotes recognition, or on-device AI</span></li>
-          <li><span data-icon="cards"></span><span><b>Review mode</b>: flashcard-style walk through every note</span></li>
-          <li><span data-icon="tag"></span><span><b>Tags &amp; stars</b> that work across all your notebooks</span></li>
-          <li><span data-icon="download"></span><span><b>Export</b> a printable summary, Markdown, CSV or images</span></li>
-        </ul>
       </div>
-      <div class="dropveil"><div><span data-icon="upload" data-size="28"></span>Drop PDFs to add them</div></div>
+      <div class="dropveil"><div><span data-icon="upload" data-size="28"></span>Drop PDFs</div></div>
     </section>
 
     <aside class="side right" id="right">
@@ -104,7 +90,7 @@
             <option value="starred">Starred first</option><option value="date">Recently edited</option>
           </select>
         </div>
-        <div class="field"><span data-icon="search" data-size="15"></span><input id="noteFilter" type="search" placeholder="Filter notes, #tags…  ( / )" autocomplete="off"></div>
+        <div class="field"><span data-icon="search" data-size="15"></span><input id="noteFilter" type="search" placeholder="Filter  ( / )" autocomplete="off"></div>
         <div id="filterRow" hidden>
           <div class="chips" id="kindChips"></div>
           <div class="chips" id="colorChips"></div>
@@ -141,13 +127,13 @@
   <input type="file" id="origInput" accept="application/pdf,.pdf" hidden>
   <input type="file" id="restoreInput" accept="application/json,.json" hidden>
 
-  <noscript><p style="padding:2rem">Inkmark needs JavaScript.</p></noscript>
+  <noscript><p style="padding:2rem">This page needs JavaScript.</p></noscript>
   <script type="module" src="assets/js/app.js"></script>
   <script>
     setTimeout(function () {
       if (!document.body.classList.contains('ready')) {
         var w = document.getElementById('welcome'); w.hidden = false;
-        w.insertAdjacentHTML('afterbegin', '<p class="warn pad">Inkmark couldn’t load its PDF reader. Check your internet connection and reload. (It loads PDF.js from cdn.jsdelivr.net.)</p>');
+        w.insertAdjacentHTML('afterbegin', '<p class="warn pad">Couldn’t load the PDF reader from cdn.jsdelivr.net. Check your connection and reload.</p>');
       }
     }, 12000);
   </script>
