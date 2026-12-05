@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Inkmark – see every note in your GoodNotes PDFs</title>
+  <meta name="description" content="Open a PDF exported from GoodNotes and see every handwritten note, highlight and comment in one list — like Acrobat's comments pane. Search, tag, review and export them. Runs entirely in your browser.">
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#18181b" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Inkmark">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+  <header class="top">
+    <button class="ib" id="tLeft" data-icon="menu" title="Outline, pages, search & library  ["></button>
+    <a class="brand" href="./" title="Inkmark"><img src="assets/icon.svg" alt="" width="22" height="22"><span>Inkmark</span></a>
+    <span class="docname" id="docName"></span>
+    <span class="grow"></span>
+    <div class="grp doc-only pager">
+      <button class="ib" id="pPrev" data-icon="chevL" title="Previous page (K)"></button>
+      <input id="pageInput" inputmode="numeric" aria-label="Page"><span class="of">/ <span id="pageCount">–</span></span>
+      <button class="ib" id="pNext" data-icon="chevR" title="Next page (J)"></button>
+    </div>
+    <div class="grp doc-only zoom">
+      <button class="ib" id="zOut" data-icon="minus" title="Zoom out (−)"></button>
+      <span id="zoomLabel">100%</span>
+      <button class="ib" id="zIn" data-icon="plus" title="Zoom in (+)"></button>
+      <button class="ib" id="zFit" data-icon="fit" title="Fit width (0)"></button>
+    </div>
+    <div class="grp doc-only tools">
+      <button class="ib tgl" id="tBoxes" data-icon="boxes" title="Show boxes around notes (B)"></button>
+      <button class="ib tgl" id="tInk" data-icon="eyeOff" title="Hide my ink to see the page underneath (I)" hidden></button>
+      <button class="ib tgl" id="tDark" data-icon="moon" title="Dark pages for night reading (D)"></button>
+      <button class="ib tgl" id="tMark" data-icon="frame" title="Mark an area yourself (M)"></button>
+      <button class="ib" id="tSettings" data-icon="sliders" title="How notes are found"></button>
+      <button class="btn" id="tExport" data-icon="download" data-size="16" title="Export notes"><span class="lbl">Export</span></button>
+      <button class="btn primary" id="tReview" data-icon="cards" data-size="16" title="Review notes one by one (R)"><span class="lbl">Review</span></button>
+    </div>
+    <button class="ib" id="tHelp" data-icon="help" title="Help & shortcuts (?)"></button>
+    <button class="ib" id="tRight" data-icon="panel" title="Notes list  ]"></button>
+  </header>
+
+  <main class="app">
+    <aside class="side left" id="left">
+      <nav class="tabs" role="tablist">
+        <button data-tab="outline" class="on" data-icon="outline" data-size="15">Outline</button>
+        <button data-tab="pages" data-icon="grid" data-size="15">Pages</button>
+        <button data-tab="search" data-icon="search" data-size="15">Search</button>
+        <button data-tab="library" data-icon="book" data-size="15">Library</button>
+      </nav>
+      <section class="tab" id="tab-outline"></section>
+      <section class="tab" id="tab-pages" hidden></section>
+      <section class="tab" id="tab-search" hidden>
+        <div class="field"><span data-icon="search" data-size="15"></span><input id="searchInput" type="search" placeholder="Search text, handwriting, notes…" autocomplete="off"></div>
+        <div class="seg" id="searchScope"><button data-scope="doc" class="on">This PDF</button><button data-scope="all">All my PDFs</button></div>
+        <div id="searchResults"><p class="muted pad">Search the printed text, your handwriting (if GoodNotes recognized it or you used Read), and your tags &amp; notes.</p></div>
+      </section>
+      <section class="tab" id="tab-library" hidden></section>
+    </aside>
+
+    <section class="stage" id="stage">
+      <div class="viewer" id="viewer"></div>
+      <div class="notemap" id="noteMap" hidden title="Where your notes are"></div>
+      <div class="welcome" id="welcome" hidden>
+        <div class="hero">
+          <img src="assets/icon.svg" alt="" width="56" height="56">
+          <h1>See every note you wrote.</h1>
+          <p class="lead">Open a PDF exported from GoodNotes. Inkmark finds your handwriting, highlights and comments and lists them all in one place, like Acrobat’s comment list. Jump to any note, search it, tag it, review it, and export it.</p>
+          <div class="cta">
+            <button class="btn primary big" data-open-file data-icon="upload" data-size="18">Open GoodNotes PDFs</button>
+            <button class="btn big" data-sample="0" data-icon="sparkle" data-size="18">Try a sample</button>
+          </div>
+          <p class="muted small">Your PDFs never leave this device. They’re stored only in this browser.</p>
+        </div>
+        <div class="howto">
+          <div><span class="n">1</span><b>Export from GoodNotes</b><p>Share → Export → PDF. Choose <b>Editable</b> to get every stroke exactly, or <b>Flattened</b> with <b>Handwriting recognition</b> on to make your handwriting searchable.</p></div>
+          <div><span class="n">2</span><b>Open it here</b><p>Drop it on this page or tap Open. Add as many notebooks as you like. They stay in your Library.</p></div>
+          <div><span class="n">3</span><b>Read it back</b><p>Every note gets a box, a place in the list and a spot under the right heading in the outline. Press <kbd>N</kbd> to jump from note to note.</p></div>
+        </div>
+        <ul class="feat">
+          <li><span data-icon="list"></span><span><b>Notes list</b> with filters by type, pen color and page</span></li>
+          <li><span data-icon="outline"></span><span><b>Smart outline</b>: bookmarks + headings + your own sections, with notes filed under each</span></li>
+          <li><span data-icon="sparkle"></span><span><b>Reads handwriting</b>: from GoodNotes recognition, or on-device AI</span></li>
+          <li><span data-icon="cards"></span><span><b>Review mode</b>: flashcard-style walk through every note</span></li>
+          <li><span data-icon="tag"></span><span><b>Tags &amp; stars</b> that work across all your notebooks</span></li>
+          <li><span data-icon="download"></span><span><b>Export</b> a printable summary, Markdown, CSV or images</span></li>
+        </ul>
+      </div>
+      <div class="dropveil"><div><span data-icon="upload" data-size="28"></span>Drop PDFs to add them</div></div>
+    </section>
+
+    <aside class="side right" id="right">
+      <div class="np-head">
+        <div class="np-title"><b>Notes</b> <span id="noteCount" class="count"></span><span class="grow"></span>
+          <select id="showSel" title="Which notes to show">
+            <option value="all">All</option><option value="unreviewed">Not reviewed</option><option value="reviewed">Reviewed</option>
+            <option value="starred">Starred</option><option value="hidden">Hidden</option>
+          </select>
+          <select id="sortSel" title="Sort">
+            <option value="page">By page</option><option value="color">By color</option><option value="kind">By type</option>
+            <option value="starred">Starred first</option><option value="date">Recently edited</option>
+          </select>
+        </div>
+        <div class="field"><span data-icon="search" data-size="15"></span><input id="noteFilter" type="search" placeholder="Filter notes, #tags…  ( / )" autocomplete="off"></div>
+        <div id="filterRow" hidden>
+          <div class="chips" id="kindChips"></div>
+          <div class="chips" id="colorChips"></div>
+        </div>
+        <div class="reviewbar" id="reviewBar" hidden></div>
+      </div>
+      <div class="np-list" id="noteList"></div>
+    </aside>
+  </main>
+
+  <div class="review" id="review" hidden>
+    <div class="rv-top">
+      <span class="rv-pos" id="rvPos"></span><span class="muted" id="rvWhere"></span><span class="grow"></span>
+      <button class="btn sm tgl" id="rvContext" data-icon="page" data-size="15" title="Show the whole page (C)">Whole page</button>
+      <button class="btn sm tgl" id="rvShuffle" data-icon="shuffle" data-size="15" title="Shuffle">Shuffle</button>
+      <button class="ib" id="rvClose" data-icon="x" title="Close (Esc)"></button>
+    </div>
+    <div class="rv-body"><div class="rv-stage" id="rvStage"></div><div class="rv-side" id="rvSide"></div></div>
+    <div class="rv-nav">
+      <button class="btn" id="rvPrev" data-icon="chevL" data-size="16">Previous</button>
+      <button class="btn primary" id="rvDone"></button>
+      <button class="btn" id="rvNext">Next<span data-icon="chevR" data-size="16"></span></button>
+    </div>
+  </div>
+
+  <div class="summary-view" id="summary" hidden></div>
+  <div class="dialog" id="dialog" hidden></div>
+  <div class="popover" id="popover" hidden></div>
+  <div class="progress" id="progress"><div></div></div>
+  <div class="status" id="status" hidden></div>
+  <div class="toast" id="toast" role="status"></div>
+  <datalist id="tagList"></datalist>
+  <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple hidden>
+  <input type="file" id="origInput" accept="application/pdf,.pdf" hidden>
+  <input type="file" id="restoreInput" accept="application/json,.json" hidden>
+
+  <noscript><p style="padding:2rem">Inkmark needs JavaScript.</p></noscript>
+  <script type="module" src="assets/js/app.js"></script>
+  <script>
+    setTimeout(function () {
+      if (!document.body.classList.contains('ready')) {
+        var w = document.getElementById('welcome'); w.hidden = false;
+        w.insertAdjacentHTML('afterbegin', '<p class="warn pad">Inkmark couldn’t load its PDF reader. Check your internet connection and reload. (It loads PDF.js from cdn.jsdelivr.net.)</p>');
+      }
+    }, 12000);
+  </script>
+</body>
+</html>
