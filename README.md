@@ -2,6 +2,8 @@
 
 https://nickolasnielsen23.github.io/goodnotes-pdf-notes/
 
+![The sample GoodNotes export open, with numbered boxes on each note and the list of notes beside it](docs/screenshot.png)
+
 Shows where the handwriting, highlights and comments are in a PDF exported from GoodNotes, with a list of all of them, similar to Acrobat's comments pane.
 
 ## Exporting from GoodNotes
